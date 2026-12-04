@@ -79,6 +79,19 @@ void fb_write_char(char c) {
     }
 }
 
+void fb_backspace(void) {
+    if (cursor_x > 0) {
+        cursor_x--;
+    } else if (cursor_y > 0) {
+        cursor_y--;
+        cursor_x = FB_WIDTH - 1;
+    } else {
+        return;
+    }
+    fb[cursor_y * FB_WIDTH + cursor_x] = make_cell(' ', colour);
+    update_cursor();
+}
+
 int fb_write(const char *buf, unsigned int len) {
     for (unsigned int i = 0; i < len; i++)
         fb_write_char(buf[i]);

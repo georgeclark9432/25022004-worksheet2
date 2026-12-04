@@ -1,17 +1,25 @@
 OBJECTS = source/loader.o \
           source/kmain.o \
           source/maths.o \
+          source/terminal.o \
           drivers/io.o \
-          drivers/frame_buffer.o
+          drivers/frame_buffer.o \
+          drivers/pic.o \
+          drivers/interrupts.o \
+          drivers/interrupt_handlers.o \
+          drivers/interrupt_asm.o \
+          drivers/hardware_interrupt_enabler.o \
+          drivers/keyboard.o \
+          drivers/input.o
 
 CC      = gcc
 CFLAGS  = -I. -m32 -nostdlib -nostdinc -fno-builtin -fno-stack-protector -fno-pie \
-          -nostartfiles -nodefaultlibs -Wall -Wextra -Werror -c
+          -nostartfiles -nodefaultlibs -Wall -Wextra -Werror -MMD -MP -c
 LDFLAGS = -T ./source/link.ld -melf_i386 -z noexecstack
 AS      = nasm
 ASFLAGS = -f elf
 
-QEMU_LOG ?= -d cpu -D logQ.txt -dfilter 0x100000..0x1fffff
+QEMU_LOG ?= -d cpu,int -D logQ.txt -dfilter 0x100000..0x1fffff
 
 all: os.iso
 
@@ -34,14 +42,10 @@ os.iso: kernel.elf iso/boot/grub/menu.lst iso/boot/grub/stage2_eltorito
 run: os.iso
 	@test $$(tput cols) -ge 80 -a $$(tput lines) -ge 25 || \
 	    { echo "The terminal is $$(tput cols)x$$(tput lines). Make it at least 80x25, then run make run again."; exit 1; }
-	qemu-system-i386 -display curses -boot d -cdrom os.iso -m 32 $(QEMU_LOG)
+	qemu-system-i386 -display curses -no-reboot -boot d -cdrom os.iso -m 32 $(QEMU_LOG)
 
 stop:
 	pkill -u "$$(id -u)" qemu-system || echo "qemu is not running"
-
-source/kmain.o: drivers/frame_buffer.h source/maths.h
-source/maths.o: source/maths.h
-drivers/frame_buffer.o: drivers/frame_buffer.h drivers/io.h
 
 %.o: %.c
 	$(CC) $(CFLAGS) $< -o $@
@@ -52,7 +56,9 @@ drivers/frame_buffer.o: drivers/frame_buffer.h drivers/io.h
 %.o: %.s
 	$(AS) $(ASFLAGS) $< -o $@
 
+-include $(OBJECTS:.o=.d)
+
 clean:
-	rm -f source/*.o drivers/*.o kernel.elf iso/boot/kernel.elf os.iso logQ.txt
+	rm -f source/*.o source/*.d drivers/*.o drivers/*.d kernel.elf iso/boot/kernel.elf os.iso logQ.txt
 
 .PHONY: all run stop clean
